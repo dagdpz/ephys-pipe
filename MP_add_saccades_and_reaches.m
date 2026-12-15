@@ -337,8 +337,25 @@ tr_out = tr_in;
 state_values = tr_in.states;
 state_onsets = tr_in.states_onset;
 
-movement_state_values = [MS.SAC_INI MS.SAC_END MS.REA_INI MS.REA_END];
-movement_onsets = [tr_in.saccade_ini tr_in.saccade_end tr_in.reach_onset tr_in.reach_offset];
+sac_ini = tr_in.saccade_ini;
+sac_end = tr_in.saccade_end;
+rea_ini = tr_in.reach_onset;
+rea_end = tr_in.reach_offset;
+
+effector = NaN;
+if isfield(tr_in, 'effector') && ~isempty(tr_in.effector)
+    effector = tr_in.effector;
+end
+if ismember(effector, [0 3])
+    mov_ini = sac_ini;
+    mov_end = sac_end;
+else
+    mov_ini = rea_ini;
+    mov_end = rea_end;
+end
+
+movement_state_values = [MS.SAC_INI MS.SAC_END MS.REA_INI MS.REA_END MS.MOV_INI MS.MOV_END];
+movement_onsets = [sac_ini sac_end rea_ini rea_end mov_ini mov_end];
 
 state_values_merged = [state_values movement_state_values];
 state_onsets_merged = [state_onsets movement_onsets + state_onsets(state_values==2)]; %movement_onsets were realtive to state 2 of this trial so far
@@ -354,9 +371,9 @@ function effector_sr = get_expected_effectors(trial)
 switch trial.effector
     case {0,3}
         effector_sr = [1 0];
-    case {1,4,6}
+    case {1,4}
         effector_sr = [0 1];
-    case 2
+    case {2,6}
         effector_sr = [1 1];
     otherwise
     effector_sr = [NaN NaN];

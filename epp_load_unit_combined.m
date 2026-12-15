@@ -9,8 +9,7 @@ function unit = epp_load_unit_combined(UI, Blocks_in, cfg)
 %     Blocks_in - block_payload array; filtered to this Monkey/Session.
 %     cfg       - spike_threshold, min_edge_rate_hz, roots.ephys_tanks.
 %
-%   Spikes: dataspikes_rb<FFF>_ch<CCC>_<threshold>.mat (ms -> s).
-%   Segments: datafused_rb<FFF>_ch<CCC>.mat par.segmentends -> segment_starts.
+%   Spikes: dataspikes_rb<FFF>_ch<CCC>_<threshold>.mat (ms -> s; par.segmentends -> segment_starts).
 %   Trials/states shifted by segment_starts(bi) into concatenated time;
 %   trial.block / perturbation stamped; hemisphere flip on trial fields.
 %   Edge trials with FR <= cfg.min_edge_rate_hz trimmed (states cropped too).
@@ -23,14 +22,16 @@ Blocks_in =Blocks_in([Blocks_in.session] == UI.Session & strcmp({Blocks_in.monke
 day_token = sprintf('%08d', UI.Session);
 session_folder = fullfile(cfg.roots.ephys_tanks, [UI.Monkey '_phys'], day_token);
 filename_spikes= sprintf('dataspikes_rb%03d_ch%03d_%s.mat', UI.Filenumber, UI.Channel, cfg.spike_threshold);
-filename_fused = sprintf('datafused_rb%03d_ch%03d.mat', UI.Filenumber, UI.Channel);
 
 spike_data = load(fullfile(session_folder, filename_spikes), 'cluster_class', 'par');
 cc = spike_data.cluster_class;
 par = spike_data.par;
 
-fused = load(fullfile(session_folder, filename_fused), 'par');
-segment_ends = fused.par.segmentends(:) ./ par.sr;
+if ~isfield(par, 'segmentends') || isempty(par.segmentends)
+    error('epp_load_unit_combined:MissingSegmentEnds', ...
+        'par.segmentends missing in %s (re-run preprocess fuse + detection).', filename_spikes);
+end
+segment_ends = par.segmentends(:) ./ par.sr;
 
 unit=UI;
 unit.segment_starts = [0; segment_ends(1:end-1)];

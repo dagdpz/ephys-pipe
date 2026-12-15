@@ -47,6 +47,7 @@ cfg.roots.statistics = fullfile(cfg.roots.project_version, 'statistics');
 cfg.sorting_sheet = 'automatic_sorting';
 cfg.spike_threshold = 'negthr';
 cfg.unit_info_file = fullfile(cfg.roots.project_version, 'unit_info.mat');
+cfg.site_info_file = fullfile(cfg.roots.project_version, 'site_info.mat');
 
 % Default pipeline behavior (project/version settings may override).
 cfg.monkeys = {};
@@ -132,21 +133,43 @@ cfg.psth.smoothing_width_s = 0.03;
 % {1, 2, 3} is one subplot per condition. {[1 2], [3 4]} overlays within a subplot.
 cfg.psth.condition_subplots = {};
 
+% Population PSTH (epp_plot_population_psth).
+% stat_comparisons: cmp.name values from unit_statistics; empty = one plot, all
+% units with rasters (legacy). groups: {id, 'all'} or {id, unit_info_field, value}.
+cfg.population_psth.stat_comparisons = {};
+cfg.population_psth.groups = { ...
+    'all', 'all'; ...
+    };
+
 % Statistics (cell tables; merged to cfg.statistics.comparisons in epp_load_cfg).
 %
-% within_epoch:  name | epoch | conditions | baseline_conditions
-% across_epochs: name | epoch | conditions | baseline_epoch
+% within_epoch:  name | epoch | conditions | baseline_conditions | sign_labels
+% across_epochs: name | epoch | conditions | baseline_epoch | sign_labels
+% sign_labels: {label if p<alpha & mean_a<mean_b, label if p<alpha & mean_a>mean_b}; else '-'
+cfg.statistics.alpha = 0.05;
 cfg.statistics.within_epoch = { ...
-    'PreSpace',  'PreR', [1 2], [3 4]; ...
-    'PeriSpace', 'PeriR', [1 2], [3 4]; ...
+    'PreSpace',  'PreR', [1 2], [3 4], {'neg', 'pos'}; ...
+    'PeriSpace', 'PeriR', [1 2], [3 4], {'neg', 'pos'}; ...
     };
 
 cfg.statistics.across_epochs = { ...
-    'Cue_vs_INI',  'Cue',   [1 2], 'INI'; ...
-    'PeriR_vs_INI','PeriR', [1 2], 'INI'; ...
+    'Cue_vs_INI',  'Cue',   [1 2], 'INI', {'neg', 'pos'}; ...
+    'PeriR_vs_INI','PeriR', [1 2], 'INI', {'neg', 'pos'}; ...
     };
 
-cfg.statistics.within_epoch_test = 'unpaired_ttest';
-cfg.statistics.across_epochs_test = 'paired_ttest';
+cfg.statistics.within_epoch_test = 'unpaired_ttest';   % or unpaired_ranksum
+cfg.statistics.across_epochs_test = 'paired_ttest';    % or paired_signrank
+
+% Multiple comparison (per Neuron_ID, before direction_label). method '' = off.
+% families: {family_id, {cmp.name strings}}; empty name cell = all comparisons.
+cfg.statistics.multiple_correction.method = '';
+cfg.statistics.multiple_correction.families = { ...
+    'all_epoch_comparisons', {}; ...
+    };
+
+% Combined direction_label after MC (processed top-to-bottom).
+% { output_name, {source cmp.name...}, OR|AND|COMBINE }
+cfg.statistics.combined = { ...
+    };
 
 end

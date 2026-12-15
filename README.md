@@ -204,7 +204,8 @@ Behavior is mapped into ephys block time using state 2 as the trial anchor.
 1. Load this unit's `<Neuron_ID>_raster.mat` field `epochs` (no spike reload) and return that unit's comparisons. Paired tests match on `trial_n`
 2. Unpaired tests use those per-event rates after the condition mask. Paired tests (`across_epochs`) keep a trial only when both epochs have the same number of events from it, matched in time
 3. Comparisons come from `cfg.statistics.comparisons` (built in `epp_load_cfg` from the two settings tables below)
-4. After the unit loop, `epp_save_unit_statistics` writes `unit_statistics.mat` and `unit_statistics.xlsx`
+4. After the unit loop, `epp_finalize_epoch_statistics` assigns `direction_label` (and later MC / combined contrasts)
+5. `epp_save_unit_statistics` writes `unit_statistics.mat` and `unit_statistics.xlsx`
 
 #### Trial enrichment (stage 2)
 
@@ -224,10 +225,18 @@ Behavior is mapped into ephys block time using state 2 as the trial anchor.
 
 | Field | Columns |
 |-------|---------|
-| `cfg.statistics.within_epoch` | `name \| epoch \| conditions_a \| conditions_b` |
-| `cfg.statistics.across_epochs` | `name \| epoch \| conditions \| baseline_epoch` |
-| `cfg.statistics.within_epoch_test` | test for all within-epoch rows (default `unpaired_ttest`) |
-| `cfg.statistics.across_epochs_test` | test for all across-epoch rows (default `paired_ttest`) |
+| `cfg.statistics.within_epoch` | `name \| epoch \| conditions_a \| conditions_b \| sign_labels` |
+| `cfg.statistics.across_epochs` | `name \| epoch \| conditions \| baseline_epoch \| sign_labels` |
+| `cfg.statistics.within_epoch_test` | `unpaired_ttest` or `unpaired_ranksum` (Wilcoxon rank-sum) |
+| `cfg.statistics.across_epochs_test` | `paired_ttest` or `paired_signrank` (Wilcoxon signed-rank) |
+| `cfg.statistics.alpha` | p-value cutoff for `direction_label` (default `0.05`) |
+| `cfg.statistics.multiple_correction.method` | `''`, `bonferroni`, or `fdr_bh` |
+| `cfg.statistics.multiple_correction.families` | `{family_id, {comparison names}}` per row; `cmp.name`; `{}` names = all comparisons on that unit |
+| `cfg.statistics.combined` | `{name, {source names}, OR\|AND\|COMBINE}`; sources by `cmp.name`; order allows combining prior combined rows |
+
+MC runs per `Neuron_ID` inside each family. Primary `direction_label` uses `p_adj` when method is set. **Combined** rows are built after that: **OR** (one direction with rest `-`), **AND** (all must match, no `-` unless all `-`), **COMBINE** (concat labels, all `-` → `-`). Missing source → `-`. Conflicts → `incongruent`.
+
+`sign_labels` is `{label_if_mean_a_lt_mean_b, label_if_mean_a_gt_mean_b}` when `p < alpha`; otherwise `direction_label` is `'-'`.
 
 Condition indices refer to rows in `cfg.CONDITIONS`.
 
@@ -240,10 +249,9 @@ Condition indices refer to rows in `cfg.CONDITIONS`.
 
 #### Stage 5 — `epp_plot_population_psth`
 
-1. Load all unit `*_psth.mat` files from stage 4
-2. Per window and condition: mean across units of per-unit PSTH curves; SEM across units
-3. Plot PSTH only (no raster), shaded ± SEM
-4. Save `population_psth.png` and `population_psth.mat` under `cfg.roots.population_psth`
+1. Load `*_raster.mat` under `roots.raster` (same PSTH path as per-unit plots).
+2. If `population_psth.stat_comparisons` is empty: one population mean ± SEM (`population_psth.png`).
+3. Else: filter by `unit_statistics` (`name` + `direction_label`) and `population_psth.groups` (`{id,'all'}` or `{id, unit_info_field, value}`); one PNG + MAT per (comparison × label × group).
 
 ### Outputs
 
@@ -255,7 +263,7 @@ Written under `cfg.roots.project_version` (default `Y:\Projects\<project>\<versi
 | 2 | `raster` (`.../unit_rasters/`) | `<Neuron_ID>_raster.mat` |
 | 3 | `statistics` (`.../statistics/`) | `unit_statistics.mat`, `unit_statistics.xlsx` |
 | 4 | `psth` (`.../unit_psth/`) | `<Neuron_ID>_psth.png`, `<Neuron_ID>_psth.mat` |
-| 5 | `population_psth` (`.../population_psth/`) | `population_psth.png`, `population_psth.mat` |
+| 5 | `population_psth` (`.../population_psth/`) | `population_psth.png` or `population_psth_<comparison>_<label>_<group>.png` |
 
 `prepare_blocks_report.txt` lines: `ephys_block - behavior_file - run=N - messages` (sync reports, missing files, empty trials, etc.).
 
@@ -357,8 +365,9 @@ So conditions are flexible: you define arbitrary trial-field combinations, and e
 | `epp_prepare_blocks` | Stage 1: sync behavior ↔ ephys, save blocks |
 | `epp_build_rasters` | Stage 2: rasters plus per-event epoch firing rates |
 | `epp_load_unit_combined` | Align one unit's spikes to its blocks (stage 2) |
-| `epp_compute_statistics` | Stage 3: one unit's tests on its saved epoch rates |
-| `epp_save_unit_statistics` | Write `unit_statistics.mat` / `.xlsx` after the unit loop |
+| `epp_compute_statistics` | Stage 3: per-unit tests on saved epoch rates (raw `p`, no labels) |
+| `epp_finalize_epoch_statistics` | Batch: `direction_label` and future MC / combined stats |
+| `epp_save_unit_statistics` | Write `unit_statistics.mat` / `.xlsx` after finalize |
 | `epp_enrich_trials_for_unit` | Flip lateral trials by `Hemisphere` (called from the unit loader) |
 | `epp_plot_psth` | Stage 4: condition-split PSTHs |
 | `epp_plot_population_psth` | Stage 5: population PSTH across units |

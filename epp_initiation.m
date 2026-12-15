@@ -16,8 +16,8 @@ function epp_initiation(project, version)
 %     3. prepare_blocks      epp_prepare_blocks -> processed trial mats
 %     4. build_rasters       epp_load_unit_combined + epp_build_rasters
 %     5. plot_psth           epp_plot_psth (needs accumulated_blocks)
-%     6. compute_statistics  collect this run's units, then merge into
-%                            unit_statistics.mat by Neuron_ID in one write
+%     6. compute_statistics  per-unit tests; finalize labels (batch);
+%                            merge into unit_statistics.mat, then save
 %     7. plot_population_psth epp_plot_population_psth from rasters
 %
 %   Outputs:
@@ -32,15 +32,21 @@ cfg = epp_load_cfg(project, version);
 % --- unit_info ---
 if cfg.todo.unit_info
     unit_info = struct([]);
+    site_info = struct([]);
     for m = 1:numel(cfg.monkeys)
         monkey = cfg.monkeys{m};
-        monkey_units = epp_sorting_table_to_units(monkey, cfg);
+        [monkey_units, monkey_sites]= epp_sorting_table_to_units(monkey, cfg);
+        monkey_units([monkey_units.Unit]==0)=[];
         unit_info = [unit_info; monkey_units]; %#ok<AGROW>
+        site_info = [site_info; monkey_sites(:)]; %#ok<AGROW>
     end
     save(cfg.unit_info_file, 'unit_info');
+    save(cfg.site_info_file, 'site_info');
 else
-    loaded_units = load(cfg.unit_info_file, 'unit_info');
-    unit_info = loaded_units.unit_info;
+    loaded = load(cfg.unit_info_file, 'unit_info');
+    unit_info = loaded.unit_info;
+    loaded = load(cfg.site_info_file, 'site_info');
+    site_info = loaded.site_info;
 end
 
 % --- reduce to session range ---
@@ -50,11 +56,14 @@ for m = 1:numel(monkeys)
     sess = [unit_info.Session]';
     to_skip = (sess < rng(1) | sess > rng(2)) & ismember({unit_info.Monkey}',monkeys{m});
     unit_info(to_skip) = [];
+    sess = [site_info.Session]';
+    to_skip = (sess < rng(1) | sess > rng(2)) & ismember({site_info.Monkey}',monkeys{m});
+    site_info(to_skip) = [];
 end
 
 % --- prepare_blocks ---
 if cfg.todo.prepare_blocks
-    epp_prepare_blocks(cfg, unit_info);
+    epp_prepare_blocks(cfg, site_info); %% does it work? i think it should...
 end
 
 if cfg.todo.build_rasters || cfg.todo.plot_psth
@@ -97,8 +106,11 @@ for u = 1:numel(unit_info)
         unit_statistics(idx)=stats;
     end
 end
-% --- save statistics ---
-epp_save_unit_statistics(cfg, unit_statistics);
+% --- finalize and save statistics ---
+if cfg.todo.compute_statistics
+    unit_statistics = epp_finalize_epoch_statistics(cfg, unit_statistics);
+    epp_save_unit_statistics(cfg, unit_statistics);
+end
 
 
 % --- population PSTH ---

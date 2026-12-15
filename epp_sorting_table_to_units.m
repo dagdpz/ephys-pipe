@@ -1,4 +1,4 @@
-function units = epp_sorting_table_to_units(monkey, cfg)
+function [units, sites]= epp_sorting_table_to_units(monkey, cfg)
 %EPP_SORTING_TABLE_TO_UNITS  Read UltraSort sheet into a unit struct array.
 %
 %   units = epp_sorting_table_to_units(monkey, cfg)
@@ -40,11 +40,11 @@ if ~isempty(cfg.datasets)
     set_numeric = cell2mat(data_rows(:, idx_set));
     keep_mask = ismember(set_numeric, cfg.datasets);
 end
-
-idx_unit = strcmpi(header_row, 'unit');
-unit_values = data_rows(:, idx_unit);
-is_zero_unit = cellfun(@(x) (isnumeric(x) || islogical(x)) && isscalar(x) && double(x) == 0, unit_values);
-keep_mask = keep_mask & ~is_zero_unit;
+% 
+% idx_unit = strcmpi(header_row, 'unit');
+% unit_values = data_rows(:, idx_unit);
+% is_zero_unit = cellfun(@(x) (isnumeric(x) || islogical(x)) && isscalar(x) && double(x) == 0, unit_values);
+% keep_mask = keep_mask & ~is_zero_unit;
 
 filtered_rows = data_rows(keep_mask, :);
 if isempty(filtered_rows)
@@ -81,7 +81,34 @@ for r = 1:size(filtered_rows,1)
     end
     units(r) = normalize_unit_blocks_and_perturbation(units(r));
 end
+sites=struct();
+unique_sites=unique({units.Site_ID});
 
+FN=setdiff(fieldnames(units),{'Blocks','Perturbation','N_spk','Comments','Unit','Neuron_ID','Filenumber'})';
+for s = 1:numel(unique_sites)
+    uidx=ismember({units.Site_ID},unique_sites{s});
+    Blocks=[units(uidx).Blocks];
+    Perturbation=[units(uidx).Perturbation];
+    [u_blocks, idx]=unique(Blocks);
+    sites(s).Blocks=u_blocks;
+    sites(s).Perturbation=Perturbation(idx);
+    sites(s).N_spk=sum([units(uidx).N_spk]);
+    for fn=FN
+        value=units(find(uidx,1)).(fn{:});
+        if islogical(value) || isnumeric(value)
+            ufn_entry=num2cell(unique([units(uidx).(fn{:})]));
+        elseif ischar(value)
+            ufn_entry=unique({units(uidx).(fn{:})});
+        end
+        if numel(ufn_entry) > 1
+            %% add Warning
+            
+        end
+        if numel(ufn_entry) > 0
+        sites(s).(fn{:})=ufn_entry{1};
+        end
+    end
+end
 end
 
 function unit_row = normalize_unit_blocks_and_perturbation(unit_row)

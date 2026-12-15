@@ -24,8 +24,11 @@ function epp_update_sorting_table(monkey,dates,cfg)
 %     <Mon>_UltraSort_backup_yyyymmdd_HHMMSS.xlsx in the same folder.
 %     Then replaces the workbook with a single sheet, cfg.sorting_sheet.
 %     Columns filled here: Monkey, Session, Filenumber, Blocks, Perturbation,
-%     Channel, z, Unit, N_spk, Neuron_ID, Site_ID. Other columns are copied
-%     from the previous sheet when session/channel/file/unit match.
+%     Channel, z, Unit, N_spk, Neuron_ID, Site_ID. Sorttype is 'UltraSort' on
+%     rebuilt rows when that column exists; cfg.spike_threshold 'both' (legacy
+%     takeover) leaves Sorttype unset here so DAG_update_cell_table keeps the
+%     old value. Other columns are copied from the previous sheet when
+%     session/channel/file/unit match.
 %     Blocks and Perturbation are pipe text ('|2|5|', '|0|1|'), one
 %     perturbation value per block, from Electrode_depths_<Mon>.m. A re-update
 %     overwrites Perturbation. Unit 0 marks a channel with no sort codes.
@@ -54,7 +57,7 @@ main_folder_content     =main_folder_content([main_folder_content.isdir]);
 main_folder_content(1:2)=[];
 subfolders              ={main_folder_content.name};
 if nargin>=2
-    subfolders=subfolders(cellfun(@(x) ismember(str2double(x),dates),subfolders));
+    subfolders=subfolders(cellfun(@(x) (str2double(x)>=dates(1)) && (str2double(x)<=dates(2)),subfolders));
 end
 
 
@@ -92,10 +95,14 @@ for c=1:numel(sorting_table)
     idx.(column_name)=DAG_find_column_index(sorting_table,column_name);
 end
 old_table(1,:)=sorting_table;
+sorttype_col = DAG_find_column_index(sorting_table, 'Sorttype');
 
 %% load electrode depths
 clear Session block channels z perturbation
-run([DBfolder  filesep 'Electrode_depths_' monkey(1:3)]);
+cdback=pwd;
+cd(DBfolder)
+eval(['Electrode_depths_' monkey(1:3)]);
+cd(cdback)
 if ~exist('perturbation', 'var')
     perturbation = [];
 end
@@ -129,7 +136,11 @@ for s =1:numel(subfolders)
         site_per_session_counter=site_per_session_counter+1;
         matfile=matfiles{f};
         
-        load([main_folder date filesep matfile]);
+        loaded=load([main_folder date filesep matfile],'cluster_class');
+        cluster_class=zeros([1,2]);
+        if isfield(loaded,'cluster_class')
+        cluster_class=loaded.cluster_class;
+        end
         %load([main_folder date filesep 'spikes' filesep matfile]);
         Channel=str2double(extractBetween(matfile,'_ch',['_' threshold_used]));
         Filenumber=str2double(extractBetween(matfile,'_rb','_ch'));
@@ -168,6 +179,9 @@ for s =1:numel(subfolders)
                 sorting_table{n_row,idx.N_spk}=sum(cluster_class(:,1)==sortcode);
                 sorting_table{n_row,idx.Neuron_ID}=[monkey(1:3) '_' date  '_' sprintf('%03d',unit_per_session_counter)];
                 sorting_table{n_row,idx.Site_ID}=sitename;
+                if ~isempty(sorttype_col) && ~strcmp(threshold_used, 'both')
+                    sorting_table{n_row, sorttype_col} = 'UltraSort';
+                end
             end
         else
             % Empty channel is its own site row. Unit 0, Neuron_ID *_000.
@@ -183,6 +197,9 @@ for s =1:numel(subfolders)
             sorting_table{n_row,idx.N_spk}=0;
             sorting_table{n_row,idx.Neuron_ID}=[monkey(1:3) '_' date  '_000'];
             sorting_table{n_row,idx.Site_ID}=sitename;
+            if ~isempty(sorttype_col) && ~strcmp(threshold_used, 'both')
+                sorting_table{n_row, sorttype_col} = 'UltraSort';
+            end
         end
     end
 end
@@ -239,7 +256,7 @@ write_automatic_sorting_workbook(xlsx_path, complete_table, sheetname);
 end
 
 function sorting_table = empty_sorting_header()
-sorting_table = {'Monkey','Session','Filenumber','Blocks','Perturbation','Channel','z','Unit','N_spk','Neuron_ID','Site_ID'};
+sorting_table = {'Monkey','Session','Filenumber','Blocks','Perturbation','Channel','z','Unit','N_spk','Neuron_ID','Site_ID','Sorttype'};
 end
 
 function backup_sorting_workbook(xlsx_path)
@@ -277,7 +294,7 @@ excel = actxserver('Excel.Application');
 excel.DisplayAlerts = false;
 excel.Visible = false;
 wb = excel.Workbooks.Open(xlsx_path);
-cleanup_obj = onCleanup(@() release_excel(excel, wb)); %#ok<NASGU>
+cleanup_obj = onCleanup(@() release_excel(excel, wb)); 
 sheets = wb.Sheets;
 has_target = false;
 for i = 1:sheets.Count
@@ -341,7 +358,7 @@ if isempty(perturbation)
     return;
 end
 if numel(perturbation) < n_entries
-    perturbation = [perturbation, repmat({0}, 1, n_entries - numel(perturbation))]; %#ok<AGROW>
+    perturbation = [perturbation, repmat({0}, 1, n_entries - numel(perturbation))]; 
 elseif numel(perturbation) > n_entries
     perturbation = perturbation(1:n_entries);
 end
