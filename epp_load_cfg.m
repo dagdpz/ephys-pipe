@@ -169,7 +169,7 @@ end
 function labels = parse_sign_labels(value)
 if ~iscell(value) || numel(value) ~= 2
     error('epp_load_cfg:InvalidSignLabels', ...
-        'sign_labels must be a 1x2 cell of char/string, {mean_a<mean_b, mean_a>mean_b}.');
+        'sign_labels must be a 1x2 cell of char/string, {mean_a>mean_b, mean_a<mean_b}.');
 end
 labels = cell(1, 2);
 for i = 1:2

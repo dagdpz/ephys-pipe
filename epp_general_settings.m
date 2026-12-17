@@ -34,7 +34,7 @@ cfg.roots.settings = [fullfile(repo_root, 'settings', project) filesep];
 cfg.roots.sorting_tables = 'Y:\Data\Sorting_tables';
 cfg.roots.ephys_tanks = 'Y:\Data\TDTtanks';
 cfg.roots.behavior = 'Y:\Data';
-cfg.roots.project_version = fullfile('Y:\Projects', project, cfg.project_version);
+cfg.roots.project_version = fullfile('Y:\Projects', project, 'EPP', cfg.project_version);
 cfg.roots.processed_trials = fullfile(cfg.roots.project_version, 'behavior');
 cfg.roots.raster = fullfile(cfg.roots.project_version, 'rasters');
 cfg.roots.epochs = fullfile(cfg.roots.project_version, 'epochs');
@@ -140,21 +140,25 @@ cfg.population_psth.stat_comparisons = {};
 cfg.population_psth.groups = { ...
     'all', 'all'; ...
     };
+% Population PSTH normalization: {epoch_name, type, {cond_groups}}.
+% type: 'baseline' | 'divisive' | 'signalchange'. Each cond_groups{k} lists
+% condition indices pooled for EP_g. Empty = raw Hz (no epochs load).
+cfg.population_psth.normalization = {};
 
 % Statistics (cell tables; merged to cfg.statistics.comparisons in epp_load_cfg).
 %
 % within_epoch:  name | epoch | conditions | baseline_conditions | sign_labels
 % across_epochs: name | epoch | conditions | baseline_epoch | sign_labels
-% sign_labels: {label if p<alpha & mean_a<mean_b, label if p<alpha & mean_a>mean_b}; else '-'
+% sign_labels: {label if p<alpha & mean_a>mean_b, label if p<alpha & mean_a<mean_b}; else '-'
 cfg.statistics.alpha = 0.05;
 cfg.statistics.within_epoch = { ...
-    'PreSpace',  'PreR', [1 2], [3 4], {'neg', 'pos'}; ...
-    'PeriSpace', 'PeriR', [1 2], [3 4], {'neg', 'pos'}; ...
+    'PreSpace',  'PreR', [1 2], [3 4], {'pos', 'neg'}; ...
+    'PeriSpace', 'PeriR', [1 2], [3 4], {'pos', 'neg'}; ...
     };
 
 cfg.statistics.across_epochs = { ...
-    'Cue_vs_INI',  'Cue',   [1 2], 'INI', {'neg', 'pos'}; ...
-    'PeriR_vs_INI','PeriR', [1 2], 'INI', {'neg', 'pos'}; ...
+    'Cue_vs_INI',  'Cue',   [1 2], 'INI', {'pos', 'neg'}; ...
+    'PeriR_vs_INI','PeriR', [1 2], 'INI', {'pos', 'neg'}; ...
     };
 
 cfg.statistics.within_epoch_test = 'unpaired_ttest';   % or unpaired_ranksum

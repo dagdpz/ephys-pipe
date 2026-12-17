@@ -13,9 +13,19 @@ function epp_plot_population_psth(cfg)
 %
 %   Group rows: {'all','all'} = all units; {id, field, value} filters unit_info
 %   (numeric ismember; char/string equality).
+%
+%   population_psth.normalization: {epoch_name, type, {cond_groups}} with
+%   type baseline | divisive | signalchange. EP_g = mean epoch FR per group;
+%   same EP for all windows. If any EP_g < 1 Hz on a unit, EP_div = 1 for all
+%   groups on that unit (spike_analysis-style). Trials need norm-epoch events
+%   (unit_trial_idx on windows).
 
 epp_ensure_paths();
+norm_spec = population_normalization_spec(cfg);
 unit_rasters = load_unit_raster_windows(cfg.roots.raster);
+if ~isempty(norm_spec)
+    unit_rasters = attach_epochs_to_unit_rasters(unit_rasters, cfg.roots.epochs, norm_spec);
+end
 if isempty(unit_rasters)
     warning('epp_plot_population_psth:NoData', 'No unit raster files found in %s.', cfg.roots.raster);
     return;
@@ -25,7 +35,7 @@ stat_names = population_stat_comparisons(cfg);
 groups = population_groups(cfg);
 
 if isempty(stat_names)
-    pop_data = build_population_psth_data(unit_rasters, cfg, psth_conv_kernel(cfg));
+    pop_data = build_population_psth_data(unit_rasters, cfg, psth_conv_kernel(cfg), norm_spec);
     title_text = sprintf('Population PSTH  n=%d units', pop_data.n_units);
     plot_population_psth_figure(pop_data, cfg, title_text);
     out_png = fullfile(cfg.roots.population_psth, 'population_psth.png');
@@ -39,7 +49,7 @@ conv_kernel = psth_conv_kernel(cfg);
 
 for si = 1:numel(stat_names)
     cmp_name = stat_names{si};
-  labels = unique_direction_labels(statistics_table, cmp_name);
+        labels = unique_direction_labels(statistics_table, cmp_name);
     for li = 1:numel(labels)
         dir_label = labels{li};
         for gi = 1:size(groups, 1)
@@ -50,7 +60,7 @@ for si = 1:numel(stat_names)
                 continue;
             end
             subset = subset_unit_rasters(unit_rasters, neuron_ids);
-            pop_data = build_population_psth_data(subset, cfg, conv_kernel);
+            pop_data = build_population_psth_data(subset, cfg, conv_kernel, norm_spec);
             pop_data.stat_comparison = cmp_name;
             pop_data.direction_label = dir_label;
             pop_data.population_group = char(string(group_row{1}));
@@ -257,14 +267,33 @@ for gi = 1:n_groups
         end
     end
 
-    if ~(y_max > 0)
+    y_min = 0;
+    for wi = 1:n_windows
+        for ci = group
+            cond = pop_data.windows(wi).conditions(ci);
+            if isempty(cond.mean_rate_hz)
+                continue;
+            end
+            mr = cond.mean_rate_hz(:).';
+            se = cond.sem_rate_hz(:).';
+            y_min = min([y_min, mr - se], [], 'omitnan');
+            if ~isfinite(y_min)
+                y_min = 0;
+            end
+        end
+    end
+    if ~(y_max > 0) && ~(y_min < 0)
         y_max = 1;
+    elseif y_max <= y_min
+        y_max = y_min + 1;
     end
 
     xlim(ax, [0, state_separator - window_gap_s]);
-    ylim(ax, [0, y_max]);
+    ylim(ax, [y_min, y_max]);
     yt = get(ax, 'YTick');
-    set(ax, 'YTick', yt(yt >= 0));
+    if y_min >= 0
+        set(ax, 'YTick', yt(yt >= 0));
+    end
 
     tick_step = 0.2;
     xtick = [];
@@ -290,7 +319,7 @@ for gi = 1:n_groups
     if gi == n_groups
         xlabel(ax, 'Time (s)');
     end
-    ylabel(ax, 'Rate (Hz)');
+    ylabel(ax, population_psth_ylabel(pop_data));
     if gi == 1
         title(ax, title_text, 'Interpreter', 'none');
     end
@@ -316,13 +345,17 @@ if isempty(token)
 end
 end
 
-function pop_data = build_population_psth_data(unit_rasters, cfg, conv_kernel)
+function pop_data = build_population_psth_data(unit_rasters, cfg, conv_kernel, norm_spec)
+if nargin < 4
+    norm_spec = [];
+end
 n_windows = numel(unit_rasters(1).windows);
 n_conditions = numel(cfg.CONDITIONS);
 
 pop_data = struct();
 pop_data.n_units = numel(unit_rasters);
 pop_data.Neuron_ID = {unit_rasters.Neuron_ID};
+pop_data.normalization = norm_spec;
 pop_data.windows = repmat(struct( ...
     'name', '', 'align_state', [], 't_start_s', [], 't_end_s', [], ...
     'conditions', []), n_windows, 1);
@@ -339,7 +372,7 @@ for wi = 1:n_windows
 
     for ci = 1:n_conditions
         [unit_means, bin_centers, n_trials_vec] = collect_condition_means( ...
-            unit_rasters, wi, ci, cfg, conv_kernel);
+            unit_rasters, wi, ci, cfg, conv_kernel, norm_spec);
         if isempty(unit_means)
             continue;
         end
@@ -372,7 +405,10 @@ end
 end
 
 function [unit_means, bin_centers, n_trials_vec] = collect_condition_means( ...
-    unit_rasters, wi, ci, cfg, conv_kernel)
+    unit_rasters, wi, ci, cfg, conv_kernel, norm_spec)
+if nargin < 6
+    norm_spec = [];
+end
 unit_means = [];
 bin_centers = [];
 n_trials_vec = [];
@@ -382,7 +418,11 @@ for u = 1:numel(unit_rasters)
         continue;
     end
     w = unit_rasters(u).windows(wi);
-    [mean_rate, centers, n_trials] = unit_condition_psth(w, ci, cfg, conv_kernel);
+    ep_ref = [];
+    if ~isempty(norm_spec) && isfield(unit_rasters(u), 'epoch_ref')
+        ep_ref = unit_rasters(u).epoch_ref;
+    end
+    [mean_rate, centers, n_trials] = unit_condition_psth(w, ci, cfg, conv_kernel, norm_spec, ep_ref);
     if isempty(mean_rate)
         continue;
     end
@@ -396,7 +436,7 @@ for u = 1:numel(unit_rasters)
 end
 end
 
-function [mean_rate, psth_centers, n_trials] = unit_condition_psth(w, ci, cfg, conv_kernel)
+function [mean_rate, psth_centers, n_trials] = unit_condition_psth(w, ci, cfg, conv_kernel, norm_spec, ep_ref)
 % Same pad -> smooth -> crop -> psth-bin path as epp_plot_psth.
 mean_rate = [];
 psth_centers = [];
@@ -419,7 +459,35 @@ psth_centers = psth_edges(1:end-1).' + diff(psth_edges(1:2)) / 2;
 n_psth_bins = numel(psth_centers);
 raster_to_psth_bin = discretize(w.bin_centers(core_cols), psth_edges);
 
-cond_rate = double(w.raster(keep_mask, :)) ./ w.bin_size_s;
+row_idx = find(keep_mask);
+if ~isempty(norm_spec)
+    if isempty(ep_ref)
+        return;
+    end
+    gi = norm_group_for_condition(ci, norm_spec.cond_groups);
+    if isnan(gi)
+        return;
+    end
+    EP = ep_ref.EP(gi);
+    EP_div = ep_ref.EP_div(gi);
+    if ~isfinite(EP) || ~isfinite(EP_div) || EP_div <= 0
+        return;
+    end
+    if ~isfield(w, 'unit_trial_idx') || isempty(w.unit_trial_idx)
+        return;
+    end
+    paired_rows = false(size(row_idx));
+    for ri = 1:numel(row_idx)
+        k = row_idx(ri);
+        paired_rows(ri) = trial_has_norm_epoch_event(ep_ref.epoch, w.unit_trial_idx(k));
+    end
+    row_idx = row_idx(paired_rows);
+    if isempty(row_idx)
+        return;
+    end
+end
+
+cond_rate = double(w.raster(row_idx, :)) ./ w.bin_size_s;
 cond_rate = conv2(cond_rate, conv_kernel, 'same');
 cond_rate = cond_rate(:, core_cols);
 cond_rate_psth = NaN(size(cond_rate, 1), n_psth_bins);
@@ -429,8 +497,163 @@ for bi = 1:n_psth_bins
         cond_rate_psth(:, bi) = mean(cond_rate(:, src_cols), 2, 'omitnan');
     end
 end
+if ~isempty(norm_spec)
+    cond_rate_psth = apply_psth_normalization(cond_rate_psth, EP, EP_div, norm_spec.type);
+end
 mean_rate = mean(cond_rate_psth, 1, 'omitnan');
-n_trials = nnz(keep_mask);
+n_trials = size(cond_rate_psth, 1);
+end
+
+function norm_spec = population_normalization_spec(cfg)
+norm_spec = [];
+if ~isfield(cfg, 'population_psth') || ~isfield(cfg.population_psth, 'normalization') ...
+        || isempty(cfg.population_psth.normalization)
+    return;
+end
+raw = cfg.population_psth.normalization;
+if ~iscell(raw) || numel(raw) < 3
+    error('epp_plot_population_psth:BadNormalization', ...
+        'population_psth.normalization must be {epoch_name, type, {cond_groups}}.');
+end
+norm_spec = struct();
+norm_spec.epoch_name = char(string(raw{1}));
+norm_spec.type = lower(char(string(raw{2})));
+switch norm_spec.type
+    case {'baseline', 'divisive', 'signalchange'}
+    otherwise
+        error('epp_plot_population_psth:BadNormalization', ...
+            'normalization type must be baseline, divisive, or signalchange.');
+end
+groups = raw{3};
+if ~iscell(groups) || isempty(groups)
+    error('epp_plot_population_psth:BadNormalization', ...
+        'normalization cond_groups must be a nonempty cell of condition index vectors.');
+end
+norm_spec.cond_groups = groups;
+end
+
+function unit_rasters = attach_epochs_to_unit_rasters(unit_rasters, epochs_root, norm_spec)
+for u = 1:numel(unit_rasters)
+    unit_rasters(u).epochs = [];
+    unit_rasters(u).epoch_ref = [];
+    nid = unit_rasters(u).Neuron_ID;
+    efile = fullfile(epochs_root, sprintf('%s_epochs.mat', nid));
+    if ~isfile(efile)
+        warning('epp_plot_population_psth:NoEpochs', ...
+            'Missing epochs for %s; normalization skipped for this unit.', nid);
+        continue;
+    end
+    loaded = load(efile, 'epochs');
+    if ~isfield(loaded, 'epochs') || isempty(loaded.epochs)
+        continue;
+    end
+    unit_rasters(u).epochs = loaded.epochs;
+    unit_rasters(u).epoch_ref = build_unit_epoch_ref(loaded.epochs, norm_spec);
+end
+end
+
+function ep_ref = build_unit_epoch_ref(epochs, norm_spec)
+ep_ref = [];
+ep = resolve_epoch_struct(epochs, norm_spec.epoch_name);
+if isempty(ep)
+    return;
+end
+n_g = numel(norm_spec.cond_groups);
+EP = nan(n_g, 1);
+for g = 1:n_g
+    cols = norm_spec.cond_groups{g};
+    cols = double(cols(:).');
+    keep = epoch_event_keep(ep, cols);
+    EP(g) = mean(ep.rate_hz(keep), 'omitnan');
+end
+use_unit_div_one = any(~isfinite(EP) | EP < 1);
+EP_div = EP;
+if use_unit_div_one
+    EP_div(:) = 1;
+end
+ep_ref = struct('epoch', ep, 'EP', EP, 'EP_div', EP_div, 'use_unit_div_one', use_unit_div_one);
+end
+
+function ep = resolve_epoch_struct(epochs, epoch_name)
+ep = [];
+for ei = 1:numel(epochs)
+    if isfield(epochs(ei), 'name') && strcmp(char(string(epochs(ei).name)), epoch_name)
+        ep = epochs(ei);
+        return;
+    end
+end
+warning('epp_plot_population_psth:NoNormEpoch', ...
+    'Epoch ''%s'' not found in epochs struct.', epoch_name);
+end
+
+function keep = epoch_event_keep(ep, cond_cols)
+keep = false(numel(ep.rate_hz), 1);
+if isempty(ep.rate_hz)
+    return;
+end
+if ~isfield(ep, 'trial_n')
+    return;
+end
+keep = ep.trial_n(:) > 0 & isfinite(ep.rate_hz(:));
+if isempty(cond_cols)
+    return;
+end
+if ~isfield(ep, 'cond_mask') || isempty(ep.cond_mask)
+    keep(:) = false;
+    return;
+end
+keep = keep & any(ep.cond_mask(:, cond_cols), 2);
+end
+
+function gi = norm_group_for_condition(ci, cond_groups)
+gi = NaN;
+for g = 1:numel(cond_groups)
+    cols = cond_groups{g};
+    if any(double(cols(:)) == ci)
+        if isfinite(gi)
+            error('epp_plot_population_psth:OverlappingNormGroups', ...
+                'Condition %d appears in more than one normalization group.', ci);
+        end
+        gi = g;
+    end
+end
+end
+
+function tf = trial_has_norm_epoch_event(ep, unit_trial_idx)
+tf = false;
+if unit_trial_idx <= 0 || ~isfield(ep, 'trial_n')
+    return;
+end
+m = ep.trial_n(:) == unit_trial_idx & isfinite(ep.rate_hz(:));
+tf = any(m);
+end
+
+function out = apply_psth_normalization(cond_rate_psth, EP, EP_div, norm_type)
+switch norm_type
+    case 'baseline'
+        out = cond_rate_psth - EP;
+    case 'divisive'
+        out = cond_rate_psth ./ EP_div;
+    case 'signalchange'
+        out = (cond_rate_psth - EP) ./ EP_div * 100;
+    otherwise
+        out = cond_rate_psth;
+end
+end
+
+function ylab = population_psth_ylabel(pop_data)
+ylab = 'Rate (Hz)';
+if ~isfield(pop_data, 'normalization') || isempty(pop_data.normalization)
+    return;
+end
+switch pop_data.normalization.type
+    case 'baseline'
+        ylab = sprintf('\\Delta rate (Hz), ref %s', pop_data.normalization.epoch_name);
+    case 'divisive'
+        ylab = sprintf('FR / EP (%s)', pop_data.normalization.epoch_name);
+    case 'signalchange'
+        ylab = sprintf('Signal change (%%), ref %s', pop_data.normalization.epoch_name);
+end
 end
 
 function conv_kernel = psth_conv_kernel(cfg)

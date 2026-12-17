@@ -236,7 +236,7 @@ Behavior is mapped into ephys block time using state 2 as the trial anchor.
 
 MC runs per `Neuron_ID` inside each family. Primary `direction_label` uses `p_adj` when method is set. **Combined** rows are built after that: **OR** (one direction with rest `-`), **AND** (all must match, no `-` unless all `-`), **COMBINE** (concat labels, all `-` → `-`). Missing source → `-`. Conflicts → `incongruent`.
 
-`sign_labels` is `{label_if_mean_a_lt_mean_b, label_if_mean_a_gt_mean_b}` when `p < alpha`; otherwise `direction_label` is `'-'`.
+`sign_labels` is `{label_if_mean_a_gt_mean_b, label_if_mean_a_lt_mean_b}` (typically `{'pos','neg'}`) when `p < alpha`; otherwise `direction_label` is `'-'`.
 
 Condition indices refer to rows in `cfg.CONDITIONS`.
 
@@ -252,6 +252,7 @@ Condition indices refer to rows in `cfg.CONDITIONS`.
 1. Load `*_raster.mat` under `roots.raster` (same PSTH path as per-unit plots).
 2. If `population_psth.stat_comparisons` is empty: one population mean ± SEM (`population_psth.png`).
 3. Else: filter by `unit_statistics` (`name` + `direction_label`) and `population_psth.groups` (`{id,'all'}` or `{id, unit_info_field, value}`); one PNG + MAT per (comparison × label × group).
+4. Optional `population_psth.normalization`: `{epoch_name, baseline|divisive|signalchange, {cond_groups}}` — group-mean epoch FR per condition group; trials require a matching norm-epoch event (`unit_trial_idx` on rasters).
 
 ### Outputs
 

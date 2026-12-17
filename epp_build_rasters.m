@@ -14,7 +14,8 @@ function epp_build_rasters(cfg, unit)
 %     cfg.roots.epochs/<Neuron_ID>_epochs.mat  -> Neuron_ID, epochs
 %
 %   windows(wi): bin_edges/centers, psth_pad_bins, event_times (block-local),
-%     trial_block, trial_n (within-block .n), cond_mask, raster (logical).
+%     trial_block, trial_n (within-block .n), unit_trial_idx, cond_mask,
+%     raster (logical).
 %     No behavior traces (plot resamples from accumulated_blocks).
 %   epochs(ei): event_time (block-local), rate_hz, trial_n (unit-local index),
 %     cond_mask.
@@ -74,6 +75,7 @@ for wi = 1:numel(window_rasters)
     window_rasters(wi).event_times = event_times_local;
     window_rasters(wi).trial_n = trial_n;
     window_rasters(wi).trial_block = trial_block;
+    window_rasters(wi).unit_trial_idx = unit_trial_idx;
     window_rasters(wi).cond_mask = event_condition_mask(trials, unit_trial_idx, conditions);
     window_rasters(wi).raster = raster_counts > 0;
 end

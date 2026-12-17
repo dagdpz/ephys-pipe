@@ -233,9 +233,9 @@ if ~isfinite(p) || p >= alpha || ~isfinite(mean_a) || ~isfinite(mean_b)
     return;
 end
 diff_ab = mean_a - mean_b;
-if diff_ab < 0
+if diff_ab > 0
     label = sign_labels{1};
-elseif diff_ab > 0
+elseif diff_ab < 0
     label = sign_labels{2};
 end
 end
