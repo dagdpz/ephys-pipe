@@ -25,7 +25,7 @@ function trial = MP_add_saccades_and_reaches(trial, cfg)
 %             used_hand, tar_pos, nct_pos, fix_pos, hemifield,
 %             target_selected_idx, target_nonselected_idx, choice,
 %             col_dim, col_bri, nct_col_dim, nct_col_bri.
-%             Movement codes 60/61/62/63 are inserted into states/states_onset.
+%             Movement codes 64 (SEN_REL), 60–63, 68/69 are inserted into states/states_onset.
 %             Movement times in the added fields are seconds relative to
 %             state 2; states_onset for those codes is shifted back to the
 %             trial clock.
@@ -101,6 +101,16 @@ for n = 1:numel(trial)
     
     if numel(tr.time_axis) < 3
         continue;
+    end
+
+    % Sensor release during FIX_ACQ (monkeypsych reaches.ini_fix / MA_STATES.SEN_REL).
+    trial(n).sen_rel = NaN;
+    if all(isfield(tr, {'sen_L', 'sen_R'}))
+        idx_rel_fixacq = find(logical([diff(tr.sen_L) ~= 0 | diff(tr.sen_R) ~= 0; 0]) ...
+            & tr.state == MS.FIX_ACQ, 1, 'first');
+        if ~isempty(idx_rel_fixacq)
+            trial(n).sen_rel = tr.time_axis(idx_rel_fixacq);
+        end
     end
     
     % Observed state from task-type definition (monkeypsych-style).
@@ -311,7 +321,7 @@ nan_templates = struct( ...
 field_groups = struct( ...
     'scalar', {{ ...
     'saccade_ini','saccade_end','saccade_vel','saccade_amplitude','saccade_lat','saccade_dur', ...
-    'reach_onset','reach_offset','reach_lat','reach_dur','demanded_hand','used_hand', ...
+    'reach_onset','reach_offset','reach_lat','reach_dur','sen_rel','demanded_hand','used_hand', ...
     'choice','target_selected_idx','target_nonselected_idx','hemifield'}}, ...
     'complex_scalar', {{ ...
     'saccade_startpos','saccade_endpos', ...
@@ -354,8 +364,8 @@ else
     mov_end = rea_end;
 end
 
-movement_state_values = [MS.SAC_INI MS.SAC_END MS.REA_INI MS.REA_END MS.MOV_INI MS.MOV_END];
-movement_onsets = [sac_ini sac_end rea_ini rea_end mov_ini mov_end];
+movement_state_values = [MS.SEN_REL MS.SAC_INI MS.SAC_END MS.REA_INI MS.REA_END MS.MOV_INI MS.MOV_END];
+movement_onsets = [tr_in.sen_rel sac_ini sac_end rea_ini rea_end mov_ini mov_end];
 
 state_values_merged = [state_values movement_state_values];
 state_onsets_merged = [state_onsets movement_onsets + state_onsets(state_values==2)]; %movement_onsets were realtive to state 2 of this trial so far

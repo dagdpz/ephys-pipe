@@ -192,7 +192,8 @@ for t=behavior_trial_numbers
     Trial_timestamps=[Trial_timestamps; ephys_state2_onset];
 
     behavior_state_values_all = [behavior_state_values_all; behavior_trials(t).states(:)]; %#ok<AGROW>
-    behavior_state_onsets_all = [behavior_state_onsets_all; behavior_trials(t).states_onset(:) - behavior_state2_time + ephys_state2_onset]; %#ok<AGROW>
+    statediff=double(behavior_trials(t).states_onset(:) - behavior_state2_time);
+    behavior_state_onsets_all = [behavior_state_onsets_all; ephys_state2_onset + floor(abs(statediff*1000))/1000.*sign(statediff)]; %#ok<AGROW> %% rounding and setting double so that trial stamps are EXACTLY state 2 onsets
 end
 
 sync_data.continuous_timestamps = continuous_timestamps;

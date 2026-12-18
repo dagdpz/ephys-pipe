@@ -13,7 +13,7 @@ cfg.datasets = 3;
 % Which stages epp_initiation runs (project/version may flip these).
 cfg.todo.unit_info = 1;              % sorting tables -> unit_info.mat
 cfg.todo.prepare_blocks = 1;         % sync behavior, write block payloads
-cfg.todo.build_rasters = 0;          % load unit + write rasters/epochs
+cfg.todo.build_rasters = 1;          % load unit + write rasters/epochs
 cfg.todo.plot_psth = 0;              % per-unit PSTH PNG
 cfg.todo.compute_statistics = 0;     % epoch tests + unit_statistics table
 cfg.todo.plot_population_psth = 0;   % population mean PSTH from rasters
