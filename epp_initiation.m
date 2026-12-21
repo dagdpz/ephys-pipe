@@ -9,7 +9,7 @@ function epp_initiation(project, version)
 %               under Y:\Projects\<project>\<version>\.
 %
 %   Pipeline (each gated by cfg.todo.*):
-%     1. unit_info           sorting tables -> cfg.unit_info_file
+%     1. unit_info           sorting tables -> cfg.paths.unit_info
 %     2. session_range filter  keep units whose Session is in
 %                            cfg.session_range.<Monkey> = [start end]
 %                            (always applied when ranges are set)
@@ -22,10 +22,6 @@ function epp_initiation(project, version)
 %
 %   Outputs:
 %     none. Side effects are the stage outputs under cfg.roots.*.
-
-repo_root = fileparts(mfilename('fullpath'));
-addpath(repo_root);
-addpath(genpath(fullfile(repo_root, 'external')));
 
 cfg = epp_load_cfg(project, version);
 
@@ -40,12 +36,12 @@ if cfg.todo.unit_info
         unit_info = [unit_info; monkey_units]; %#ok<AGROW>
         site_info = [site_info; monkey_sites(:)]; %#ok<AGROW>
     end
-    save(cfg.unit_info_file, 'unit_info');
-    save(cfg.site_info_file, 'site_info');
+    save(cfg.paths.unit_info, 'unit_info');
+    save(cfg.paths.site_info, 'site_info');
 else
-    loaded = load(cfg.unit_info_file, 'unit_info');
+    loaded = load(cfg.paths.unit_info, 'unit_info');
     unit_info = loaded.unit_info;
-    loaded = load(cfg.site_info_file, 'site_info');
+    loaded = load(cfg.paths.site_info, 'site_info');
     site_info = loaded.site_info;
 end
 
@@ -63,14 +59,14 @@ end
 
 % --- prepare_blocks ---
 if cfg.todo.prepare_blocks
-    epp_prepare_blocks(cfg, site_info); %% does it work? i think it should...
+    epp_prepare_blocks(cfg, site_info);
 end
 
 if cfg.todo.build_rasters || cfg.todo.plot_psth
     accumulated_blocks = [];
-    files = dir(fullfile(cfg.roots.processed_trials, '*_Block-*.mat'));
+    files = dir(fullfile(cfg.paths.behavior, '*_Block-*.mat'));
     for i = 1:numel(files)
-        file_path = fullfile(cfg.roots.processed_trials, files(i).name);
+        file_path = fullfile(cfg.paths.behavior, files(i).name);
         payload = load(file_path, 'block_payload');
         accumulated_blocks = [accumulated_blocks payload.block_payload]; %#ok<AGROW>
     end
@@ -78,7 +74,7 @@ end
 
 % Stats for units processed this run; merged into the combined file after the loop.
 
-stats_file = fullfile(cfg.roots.statistics, 'unit_statistics.mat');
+stats_file = fullfile(cfg.paths.statistics, 'unit_statistics.mat');
 if isfile(stats_file)
     unit_statistics = load(stats_file).unit_statistics;
 else
@@ -92,12 +88,10 @@ for u = 1:numel(unit_info)
         unit = epp_load_unit_combined(unit_info(u), accumulated_blocks, cfg);
         epp_build_rasters(cfg, unit);
     end
-
     % --- plot_psth ---
     if cfg.todo.plot_psth
         epp_plot_psth(cfg, unit_info(u), accumulated_blocks);
     end
-
     % --- compute_statistics ---
     if cfg.todo.compute_statistics
         stats = epp_compute_statistics(cfg, unit_info(u)); 

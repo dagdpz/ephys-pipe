@@ -8,20 +8,20 @@ function epp_plot_psth(cfg, UI, accumulated_blocks)
 %     unit_row           - one unit_info row (Monkey, Session, Blocks, ...).
 %     accumulated_blocks - block_payload array (sample streams, block-local time).
 %
-%   Loads cfg.roots.raster/<Neuron_ID>_raster.mat (windows only). Groups by
+%   Loads cfg.paths.rasters/<Neuron_ID>_raster.mat (windows only). Groups by
 %   cond_mask. Eye/hand: UI.Monkey/Session + trial_block/trial_n + event_times
 %   against accumulated_blocks. Multi-match trials drawn in every condition.
 %   cfg.psth.condition_subplots: {} = one axes; cell of index vectors = vertical
 %   subplots. Within one axes, all windows share one y_max (Hz).
 %
 %   Outputs:
-%     cfg.roots.psth/<Neuron_ID>_psth.png
+%     cfg.paths.psth/<Neuron_ID>_psth.png
 %     Layout: PSTH top half, rasters next quarter, traces bottom quarter.
 %     Trace-height text = 1-2-5 position span. One line object per condition
 %     for eye+hand (NaN breaks).
 
 Neuron_ID = UI.Neuron_ID;
-raster_file = fullfile(cfg.roots.raster, sprintf('%s_raster.mat', Neuron_ID));
+raster_file = fullfile(cfg.paths.rasters, sprintf('%s_raster.mat', Neuron_ID));
 if ~isfile(raster_file)
     return
 end
@@ -34,7 +34,6 @@ conv_kernel = psth_conv_kernel(cfg);
 beh_channels = {'x_eye', 'y_eye', 'x_hnd', 'y_hnd'};
 beh_is_hand = [false false true true];
 beh_downsample = [true true false false];
-epp_ensure_paths();
 
 fig = figure('units','normalized','outerposition',[0 0 1 1],'color','w');
 cond_groups = {1:n_cond};
@@ -146,7 +145,6 @@ for gi = 1:n_groups
             if isfinite(peak)
                 y_max = max(y_max, peak);
             end
-
             H = shadedErrorBar(psth_centers(:).' + state_shift, mean_rate(:).', sem_rate(:).', {'color', color, 'linewidth', 1.5}, 1);
             if ~isgraphics(legend_h(ci))
                 if isstruct(H) && isfield(H, 'mainLine')
@@ -283,11 +281,8 @@ for gi = 1:n_groups
     end
     hold(ax, 'off');
 end
-
 % saveas re-renders every spike marker. The figure is already drawn.
-drawnow;
-frame = getframe(fig);
-imwrite(frame.cdata, fullfile(cfg.roots.psth, sprintf('%s_psth.png', Neuron_ID)));
+epp_export_figure(fig, fullfile(cfg.paths.psth, sprintf('%s_psth', Neuron_ID)), cfg);
 close(fig);
 end
 

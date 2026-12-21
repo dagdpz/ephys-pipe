@@ -10,8 +10,8 @@ function epp_build_rasters(cfg, unit)
 %            Blocks, segment_starts, Neuron_ID).
 %
 %   Outputs:
-%     cfg.roots.raster/<Neuron_ID>_raster.mat  -> Neuron_ID, windows
-%     cfg.roots.epochs/<Neuron_ID>_epochs.mat  -> Neuron_ID, epochs
+%     cfg.paths.rasters/<Neuron_ID>_raster.mat  -> Neuron_ID, windows
+%     cfg.paths.epochs/<Neuron_ID>_epochs.mat  -> Neuron_ID, epochs
 %
 %   windows(wi): bin_edges/centers, psth_pad_bins, event_times (block-local),
 %     trial_block, trial_n (within-block .n), unit_trial_idx, cond_mask,
@@ -116,8 +116,8 @@ end
 
 Neuron_ID = neuron_id; %#ok<NASGU>
 windows = window_rasters; %#ok<NASGU>
-raster_file = fullfile(cfg.roots.raster, sprintf('%s_raster.mat', neuron_id));
-epoch_file = fullfile(cfg.roots.epochs, sprintf('%s_epochs.mat', neuron_id));
+raster_file = fullfile(cfg.paths.rasters, sprintf('%s_raster.mat', neuron_id));
+epoch_file = fullfile(cfg.paths.epochs, sprintf('%s_epochs.mat', neuron_id));
 save(raster_file, 'Neuron_ID', 'windows');
 save(epoch_file, 'Neuron_ID', 'epochs');
 end

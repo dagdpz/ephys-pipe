@@ -5,12 +5,12 @@ function epp_prepare_blocks(cfg, unit_info)
 %
 %   Inputs:
 %     cfg       - from epp_load_cfg. Uses cfg.monkeys, cfg.movements,
-%                 cfg.roots.ephys_tanks / behavior / processed_trials.
+%                 cfg.paths.data_tdt / behavior / processed_trials.
 %     unit_info - struct array (already date-filtered by epp_initiation).
 %                 Unique (Monkey, Session, Blocks) drive which blocks are synced.
 %
 %   Outputs:
-%     none. Writes into cfg.roots.processed_trials:
+%     none. Writes into cfg.paths.behavior:
 %       <monkey>_<YYYYMMDD>_Block-<NNN>.mat  (variable block_payload)
 %       prepare_blocks_report.txt
 %
@@ -19,7 +19,7 @@ function epp_prepare_blocks(cfg, unit_info)
 %   block-local ephys time (not segment-shifted).
 
 report = repmat(struct('ephys_block', '', 'behavior_file', '', 'run', NaN, 'messages', ''), 0, 1);
-fields_to_remove = {'tSample_from_time_start','trial_number','state','sen_L','sen_R','jaw','body','states','states_onset','eye','hnd'};
+fields_to_remove = {'tSample_from_time_start','trial_number','state','sen_L','sen_R','jaw','body','states','states_onset','eye','hnd','vpx_calibration_point'};
 per_sample_fields = {'x_hnd','y_hnd','x_eye','y_eye'};
 per_sample_struct=[per_sample_fields' repmat({[]},numel(per_sample_fields),1)]';
 
@@ -45,7 +45,7 @@ for b = 1:size(sessions_blocks,1)
     block = sessions_blocks(b,2);
     monkey = monkey_blocks{b};
     day_token = sprintf('%08d', session);
-    ephys_block_path = fullfile(cfg.roots.ephys_tanks, [monkey '_phys'], day_token, sprintf('Block-%d', block));
+    ephys_block_path = fullfile(cfg.paths.data_tdt, [monkey '_phys'], day_token, sprintf('Block-%d', block));
 
     ephys_data = TDTbin2mat_working(ephys_block_path, 'EXCLUSIVELYREAD', {'SVal','Tnum','RunN','Sess'});
 
@@ -66,7 +66,7 @@ for b = 1:size(sessions_blocks,1)
     for r = 1:numel(runs)
         run = runs(r);
         fname = sprintf('%s%s-%s-%s_%02d.mat', monkey(1:3), day_token(1:4), day_token(5:6), day_token(7:8), run);
-        behavior_file = fullfile(cfg.roots.behavior, monkey, day_token, fname);
+        behavior_file = fullfile(cfg.paths.data_behavior, monkey, day_token, fname);
 
         if ~isfile(behavior_file)
             report(end+1) = make_report_entry(ephys_block_path, behavior_file, run, 'Behavior file missing'); %#ok<AGROW>
@@ -111,10 +111,10 @@ for b = 1:size(sessions_blocks,1)
     end
 
     output_name = sprintf('%s_%s_Block-%03d.mat', monkey, day_token, block);
-    save(fullfile(cfg.roots.processed_trials, output_name), 'block_payload');
+    save(fullfile(cfg.paths.behavior, output_name), 'block_payload');
 end
 
-write_prepare_blocks_report(fullfile(cfg.roots.processed_trials, 'prepare_blocks_report.txt'), report);
+write_prepare_blocks_report(fullfile(cfg.paths.behavior, 'prepare_blocks_report.txt'), report);
 end
 
 function entry = make_report_entry(ephys_block, behavior_file, run_number, messages)

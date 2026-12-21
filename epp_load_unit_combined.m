@@ -20,7 +20,7 @@ function unit = epp_load_unit_combined(UI, Blocks_in, cfg)
 Blocks_in =Blocks_in([Blocks_in.session] == UI.Session & strcmp({Blocks_in.monkey}, UI.Monkey));
 
 day_token = sprintf('%08d', UI.Session);
-session_folder = fullfile(cfg.roots.ephys_tanks, [UI.Monkey '_phys'], day_token);
+session_folder = fullfile(cfg.paths.data_tdt, [UI.Monkey '_phys'], day_token);
 filename_spikes= sprintf('dataspikes_rb%03d_ch%03d_%s.mat', UI.Filenumber, UI.Channel, cfg.spike_threshold);
 
 spike_data = load(fullfile(session_folder, filename_spikes), 'cluster_class', 'par');
@@ -43,7 +43,7 @@ unit.state=struct('Value', [], 'timestamps', []);
 unit=concatenate_blocks(unit,Blocks_in);
 
 %% add hemisphere and adjust space/hand to contra/ipsi
-unit = hemisphere_transformation(unit);
+unit = hemisphere_transformation(unit, cfg);
 
 %% trim trials (beginning and end across ALL blocks !)
 unit = trim_low_rate_edge_trials(unit, cfg);
@@ -75,17 +75,15 @@ end
 
 end
 
-function unit = hemisphere_transformation(unit)
-trial=unit.trial;
-rec_hemi_sign=NaN;
-if ~isempty(unit.Hemisphere)
-    hemisphere = lower(unit.Hemisphere(1));
-    if hemisphere == 'l'; rec_hemi_sign = 1; elseif hemisphere == 'r';  rec_hemi_sign = -1; end
-end
-
-if isnan(rec_hemi_sign)
-    error('epp_enrich_trials_for_unit:InvalidHemisphere', ...
-        'Unit %s has missing or invalid hemisphere. Expected left (L/l) or right (R/r).', unit.Neuron_ID);
+function unit = hemisphere_transformation(unit, cfg)
+trial = unit.trial;
+ref = cfg.contra_ipsi_relative_to;
+token = unit.(ref);
+side = lower(char(token(1)));
+if side == 'l'
+    hemi_sign = 1;
+elseif side == 'r'
+    hemi_sign = -1;
 end
 
 target_pos_fields = {'tar_pos', 'nct_pos', 'fix_pos', 'reach_tar_pos_closest', 'saccade_tar_pos_closest', 'hemifield'};
@@ -95,9 +93,9 @@ for f = target_pos_fields
     if ~isfield(trial, f{1}), continue; end
     IN = [trial.(f{:})];
     if isreal(IN)
-        OUT = num2cell(real(IN) * rec_hemi_sign);
+        OUT = num2cell(real(IN) * hemi_sign);
     else
-        OUT = num2cell(real(IN) * rec_hemi_sign + 1i * imag(IN));
+        OUT = num2cell(real(IN) * hemi_sign + 1i * imag(IN));
     end
     [trial.(f{:})] = deal(OUT{:});
 end
@@ -108,7 +106,7 @@ for f = hand_fields
     OUT = IN;
     OUT(IN == 1) = -1; % left hand
     OUT(IN == 2) = 1;  % right hand
-    OUT = num2cell(OUT * rec_hemi_sign);
+    OUT = num2cell(OUT * hemi_sign);
     [trial.(f{:})] = deal(OUT{:});
 end
 unit.trial=trial;
@@ -166,3 +164,4 @@ keep = unit.state.timestamps >= t0 & unit.state.timestamps < t1;
 unit.state.Value = unit.state.Value(keep);
 unit.state.timestamps = unit.state.timestamps(keep);
 end
+

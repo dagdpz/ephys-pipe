@@ -16,7 +16,7 @@ function [units, sites]= epp_sorting_table_to_units(monkey, cfg)
 units = struct([]);
 filename = [monkey(1:3) '_UltraSort'];
 sheetname = cfg.sorting_sheet;
-foldername = fullfile(cfg.roots.sorting_tables, monkey);
+foldername = fullfile(cfg.paths.data_sorting, monkey);
 
 xlsx_matches = dir(fullfile(foldername, [filename '.xls*']));
 if isempty(xlsx_matches)

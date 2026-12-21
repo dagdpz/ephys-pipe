@@ -20,14 +20,13 @@ function epp_plot_population_psth(cfg)
 %   groups on that unit (spike_analysis-style). Trials need norm-epoch events
 %   (unit_trial_idx on windows).
 
-epp_ensure_paths();
 norm_spec = population_normalization_spec(cfg);
-unit_rasters = load_unit_raster_windows(cfg.roots.raster);
+unit_rasters = load_unit_raster_windows(cfg.paths.rasters);
 if ~isempty(norm_spec)
-    unit_rasters = attach_epochs_to_unit_rasters(unit_rasters, cfg.roots.epochs, norm_spec);
+    unit_rasters = attach_epochs_to_unit_rasters(unit_rasters, cfg.paths.epochs, norm_spec);
 end
 if isempty(unit_rasters)
-    warning('epp_plot_population_psth:NoData', 'No unit raster files found in %s.', cfg.roots.raster);
+    warning('epp_plot_population_psth:NoData', 'No unit raster files found in %s.', cfg.paths.rasters);
     return;
 end
 
@@ -38,9 +37,8 @@ if isempty(stat_names)
     pop_data = build_population_psth_data(unit_rasters, cfg, psth_conv_kernel(cfg), norm_spec);
     title_text = sprintf('Population PSTH  n=%d units', pop_data.n_units);
     plot_population_psth_figure(pop_data, cfg, title_text);
-    out_png = fullfile(cfg.roots.population_psth, 'population_psth.png');
-    save_population_figure(gcf, out_png);
-    save(fullfile(cfg.roots.population_psth, 'population_psth.mat'), 'pop_data');
+    save_population_figure(gcf, fullfile(cfg.paths.population_psth, 'population_psth'), cfg);
+    save(fullfile(cfg.paths.population_psth, 'population_psth.mat'), 'pop_data');
     return;
 end
 
@@ -71,9 +69,8 @@ for si = 1:numel(stat_names)
             title_text = sprintf('%s | %s | group=%s | n=%d', cmp_name, dir_label, ...
                 char(string(group_row{1})), pop_data.n_units);
             plot_population_psth_figure(pop_data, cfg, title_text);
-            out_png = fullfile(cfg.roots.population_psth, [base '.png']);
-            save_population_figure(gcf, out_png);
-            save(fullfile(cfg.roots.population_psth, [base '.mat']), 'pop_data');
+            save_population_figure(gcf, fullfile(cfg.paths.population_psth, base), cfg);
+            save(fullfile(cfg.paths.population_psth, [base '.mat']), 'pop_data');
         end
     end
 end
@@ -103,11 +100,11 @@ end
 function [unit_info, statistics_table] = load_unit_info_and_statistics(cfg)
 unit_info = struct([]);
 statistics_table = table();
-if isfield(cfg, 'unit_info_file') && isfile(cfg.unit_info_file)
-    loaded = load(cfg.unit_info_file, 'unit_info');
+if isfield(cfg, 'paths') && isfield(cfg.paths, 'unit_info') && isfile(cfg.paths.unit_info)
+    loaded = load(cfg.paths.unit_info, 'unit_info');
     unit_info = loaded.unit_info;
 end
-stats_mat = fullfile(cfg.roots.statistics, 'unit_statistics.mat');
+stats_mat = fullfile(cfg.paths.statistics, 'unit_statistics.mat');
 if isfile(stats_mat)
     loaded = load(stats_mat, 'statistics_table');
     if isfield(loaded, 'statistics_table')
@@ -332,9 +329,8 @@ end
 drawnow;
 end
 
-function save_population_figure(fig, out_png)
-frame = getframe(fig);
-imwrite(frame.cdata, out_png);
+function save_population_figure(fig, filepath_no_ext, cfg)
+epp_export_figure(fig, filepath_no_ext, cfg);
 close(fig);
 end
 

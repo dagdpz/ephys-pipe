@@ -44,7 +44,7 @@ addpath(genpath(fullfile(repo_root, 'external')));
 max_depth_delta_for_same_file = 0; %50;
 dag_drive=DAG_get_server_IP;
 if nargin < 3 || isempty(cfg)
-    cfg = epp_general_settings('_', struct('project_version', ''));
+    cfg = struct('sorting_sheet', 'automatic_sorting', 'spike_threshold', 'negthr');
 end
 threshold_used = cfg.spike_threshold;
 sheetname = cfg.sorting_sheet;

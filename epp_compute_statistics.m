@@ -5,7 +5,7 @@ function unit_statistic = epp_compute_statistics(cfg, unit_row)
 %
 %   Inputs:
 %     cfg      - from epp_load_cfg. Reads
-%                cfg.roots.epochs/<Neuron_ID>_epochs.mat; uses
+%                cfg.paths.epochs/<Neuron_ID>_epochs.mat; uses
 %                cfg.statistics.comparisons and cond_mask. No spike files.
 %     unit_row - one unit_info element (Neuron_ID).
 %
@@ -24,7 +24,7 @@ function unit_statistic = epp_compute_statistics(cfg, unit_row)
 %   tstat holds t or normal-approx z; df only for t-tests.
 
 unit_statistic = struct('Neuron_ID', unit_row.Neuron_ID, 'comparisons', struct());
-epochs_file = fullfile(cfg.roots.epochs, sprintf('%s_epochs.mat', unit_row.Neuron_ID));
+epochs_file = fullfile(cfg.paths.epochs, sprintf('%s_epochs.mat', unit_row.Neuron_ID));
 if ~isfile(epochs_file)
     error('epp_compute_statistics:MissingRaster', ...
         'No raster for %s. Run epp_build_rasters first.', unit_row.Neuron_ID);

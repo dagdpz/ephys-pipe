@@ -8,12 +8,12 @@ function epp_save_unit_statistics(cfg, unit_statistics)
 %     unit_statistics - combined array after initiation merges this run's
 %                       units into any existing file by Neuron_ID
 %
-%   Writes cfg.roots.statistics/unit_statistics.mat (unit_statistics +
+%   Writes cfg.paths.statistics/unit_statistics.mat (unit_statistics +
 %   statistics_table) and unit_statistics.xlsx.
 
 statistics_table = unit_statistics_to_table(unit_statistics);
-save(fullfile(cfg.roots.statistics, 'unit_statistics.mat'), 'unit_statistics', 'statistics_table');
-writetable(statistics_table, fullfile(cfg.roots.statistics, 'unit_statistics.xlsx'));
+save(fullfile(cfg.paths.statistics, 'unit_statistics.mat'), 'unit_statistics', 'statistics_table');
+writetable(statistics_table, fullfile(cfg.paths.statistics, 'unit_statistics.xlsx'));
 end
 
 function statistics_table = unit_statistics_to_table(unit_statistics)
