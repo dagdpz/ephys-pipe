@@ -30,21 +30,17 @@ if isempty(sorting_table) || numel(sorting_table) < 2
     warning('Sorting table empty in %s (sheet %s).', excel_sheet, sheetname);
     return;
 end
-header_row = sorting_table(1,:);
 
+header_row = sorting_table(1,:);
 data_rows = sorting_table(2:end,:);
 keep_mask = true(size(data_rows,1),1);
+idx_ID = strcmpi(header_row, 'Neuron_ID');
 
 if ~isempty(cfg.datasets)
     idx_set = strcmpi(header_row, 'Dataset');
     set_numeric = cell2mat(data_rows(:, idx_set));
     keep_mask = ismember(set_numeric, cfg.datasets);
 end
-% 
-% idx_unit = strcmpi(header_row, 'unit');
-% unit_values = data_rows(:, idx_unit);
-% is_zero_unit = cellfun(@(x) (isnumeric(x) || islogical(x)) && isscalar(x) && double(x) == 0, unit_values);
-% keep_mask = keep_mask & ~is_zero_unit;
 
 filtered_rows = data_rows(keep_mask, :);
 if isempty(filtered_rows)
@@ -54,9 +50,6 @@ end
 field_names = cell(size(header_row));
 for c = 1:numel(header_row)
     col_name = header_row{c};
-    if ~(ischar(col_name) || isstring(col_name)) || isempty(col_name)
-        col_name = sprintf('column_%d', c);
-    end
     field_names{c} = matlab.lang.makeValidName(strtrim(char(col_name)));
 end
 
@@ -75,7 +68,16 @@ for r = 1:size(filtered_rows,1)
             value_out = filtered_rows{r,c};
         end
         if strcmpi(field_names{c}, 'Blocks') || strcmpi(field_names{c}, 'Perturbation')
-            value_out = parse_blocks_cell(value_out);
+            if ~(ischar(value_out) || isstring(value_out)) || isempty(value_out)
+                error([filtered_rows{r,idx_ID} ' ' field_names{c} ' format error']);
+            end
+            tokens = regexp(value_out, '[|\s;]+', 'split');
+            tokens = tokens(~cellfun(@isempty, tokens));
+            nums = str2double(tokens);
+            value_out = nums(:).';
+
+
+            %value_out = parse_blocks_cell(value_out);
         end
         units(r).(field_names{c}) = value_out;
     end
@@ -101,8 +103,7 @@ for s = 1:numel(unique_sites)
             ufn_entry=unique({units(uidx).(fn{:})});
         end
         if numel(ufn_entry) > 1
-            %% add Warning
-            
+            warning([unique_sites{s} ' ' fn{:} ' fields not unique']);
         end
         if numel(ufn_entry) > 0
         sites(s).(fn{:})=ufn_entry{1};
@@ -132,32 +133,6 @@ end
 
 unit_row.Blocks = blocks;
 unit_row.Perturbation = perturbations;
-end
-
-function blocks = parse_blocks_cell(value)
-if isnumeric(value) || islogical(value)
-    blocks = value;
-    return;
-end
-if ~(ischar(value) || isstring(value))
-    blocks = value;
-    return;
-end
-
-s = strtrim(char(value));
-if isempty(s)
-    blocks = [];
-    return;
-end
-
-tokens = regexp(s, '[|\s;]+', 'split');
-tokens = tokens(~cellfun(@isempty, tokens));
-nums = str2double(tokens);
-if any(isnan(nums))
-    blocks = value;
-else
-    blocks = nums(:).';
-end
 end
 
 function [column_type, converted_col] = infer_and_convert_column_type(col_cells)

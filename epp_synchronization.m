@@ -133,9 +133,10 @@ if debug_on
     end
     
     % Remove one spurious initial trial in a known legacy recording issue (Linus_20150703, Block-5).
+    % Remove one spurious initial trial in a known legacy recording issue (Bacchus_20211208, Block-7).
     if numel(ephys_trial_numbers)>1 && ephys_trial_numbers(2)==1
-        N_to_remove=find(diff(find(ephys_trial_numbers==1))==1,1,'last');
-        
+        %N_to_remove=find(diff([0 find(ephys_trial_numbers==1)])==1,1,'last');
+        N_to_remove = find(ephys_trial_numbers==1 & [(ephys_trial_numbers(2:end)~=1); true], 1, 'first') - 1;
         ephys_trial_numbers(1:N_to_remove) = [];
         ephys_run_numbers(1:N_to_remove) = [];
         Session(1:N_to_remove)      =[];

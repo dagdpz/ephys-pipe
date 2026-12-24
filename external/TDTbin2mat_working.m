@@ -627,6 +627,9 @@ if ~useOutsideHeaders
 end
 
 if doHeadersOnly
+    if ~useOutsideHeaders && exist('tsq', 'var') && tsq > 0
+        fclose(tsq);
+    end
     data = headerStruct;
     return;
 end

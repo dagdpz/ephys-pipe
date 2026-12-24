@@ -47,6 +47,8 @@ unit = hemisphere_transformation(unit, cfg);
 
 %% trim trials (beginning and end across ALL blocks !)
 unit = trim_low_rate_edge_trials(unit, cfg);
+
+
 end
 
 function unit = concatenate_blocks(unit,Blocks_in)
@@ -54,7 +56,7 @@ function unit = concatenate_blocks(unit,Blocks_in)
 for bi = 1:numel(unit.Blocks)
     b = unit.Blocks(bi);
     idx_block = [Blocks_in.block] == b;
-    %if isempty(idx_block), continue; end
+    if ~any(idx_block) || isempty(Blocks_in(idx_block).trial), continue; end
     bp = Blocks_in(idx_block);
 
     segment_start_s = unit.segment_starts(bi);
@@ -135,6 +137,7 @@ end
 
 duration = trial_ends(:) - trial_starts(:);
 edges = [trial_starts(:); trial_ends(end)];
+
 rates = histcounts(unit.spike_times, edges).' ./ duration;
 
 below = rates <= min_rate_hz;

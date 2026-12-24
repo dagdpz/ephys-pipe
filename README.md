@@ -303,11 +303,11 @@ Each script is `run()` in the MATLAB workspace and assigns fields to `cfg` (over
 
 - `cfg.monkeys` — e.g. `{'TDTbrain'}`
 - `cfg.datasets` — numeric filter on sorting-table **`Dataset`** column
-- `cfg.WINDOWS` — struct array: `name`, `align_state`, `t_start_s`, `t_end_s`
+- `cfg.WINDOWS` — struct array: `name`, `type`, `align_state`, `t_start_s`, `t_end_s`
 - `cfg.CONDITIONS` — PSTH / raster grouping by behavioral trial fields (see below)
 - `cfg.raster_bin_size_s` — raster bin width (default 1 ms)
 - `cfg.psth.bin_size_s`, `cfg.psth.smoothing_kernel`, `cfg.psth.smoothing_width_s`
-- `cfg.EPOCHS` — cell table in settings (`name | state | start | end`); struct array after `epp_load_cfg`
+- `cfg.EPOCHS` — struct array: `name`, `align_state`, `t_start_s`, `t_end_s`
 - `cfg.statistics.within_epoch` / `cfg.statistics.across_epochs` — comparison cell tables (see stage 3)
 - `cfg.statistics.within_epoch_test` / `cfg.statistics.across_epochs_test` — default tests per table
 

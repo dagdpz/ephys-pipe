@@ -20,7 +20,7 @@ cfg = pipeline_eval_cfg_script(cfg, fullfile(repo_root, 'settings', 'default_set
 cfg = pipeline_eval_cfg_script(cfg, fullfile(repo_root, 'settings', project, 'default_project_settings.m'), false);
 cfg = pipeline_eval_cfg_script(cfg, fullfile(repo_root, 'settings', project, [version '.m']), true);
 
-cfg.EPOCHS = epochs_table_to_struct(cfg.EPOCHS);
+cfg.EPOCHS = cfg.EPOCHS(:);
 cfg.statistics.comparisons = build_statistics_comparisons(cfg.statistics);
 cfg.statistics.combined_comparisons = build_statistics_combined(cfg.statistics, cfg.statistics.comparisons);
 
@@ -58,33 +58,6 @@ cdback = pwd;
 cd(script_dir);
 eval(script_name); 
 cd(cdback);
-end
-
-function epochs = epochs_table_to_struct(epochs_table)
-if isstruct(epochs_table)
-    epochs = epochs_table(:);
-    return;
-end
-epochs = repmat(struct('name', '', 'align_state', [], 't_start_s', [], 't_end_s', []), 0, 1);
-if isempty(epochs_table) || ~iscell(epochs_table)
-    return;
-end
-if size(epochs_table, 2) ~= 4
-    error('epp_load_cfg:InvalidEpochsColumns', ...
-        'EPOCHS table must have 4 columns: name, state, start, end.');
-end
-for r = 1:size(epochs_table, 1)
-    name_val = epochs_table{r, 1};
-    if isempty(name_val)
-        continue;
-    end
-    ep = struct();
-    ep.name = name_val;
-    ep.align_state = epochs_table{r, 2};
-    ep.t_start_s = epochs_table{r, 3};
-    ep.t_end_s = epochs_table{r, 4};
-    epochs = [epochs; ep]; %#ok<AGROW>
-end
 end
 
 function comparisons = build_statistics_comparisons(statistics)

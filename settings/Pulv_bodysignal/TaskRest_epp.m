@@ -6,16 +6,21 @@
 
 
 cfg.monkeys = {'Bacchus', 'Magnus'};
+%cfg.monkeys = {'Magnus'};
+
+cfg.session_range.Bacchus = [0 inf];
+cfg.session_range.Magnus = [0 inf];
+
 
 cfg.datasets = [5, 5.5, 5.7, 6, 7, 8]; % 99
 
 cfg.spike_threshold = 'both';
 
 
-cfg.todo.unit_info = true;
-cfg.todo.prepare_blocks = true;
-cfg.todo.build_rasters = true;
-cfg.todo.plot_psth = true;
-cfg.todo.compute_statistics = true;
-cfg.todo.plot_population_psth = true;
+cfg.todo.unit_info = 1;
+cfg.todo.prepare_blocks = 1;
+cfg.todo.build_rasters = 1;
+cfg.todo.plot_psth = 0;
+cfg.todo.compute_statistics = 1;
+cfg.todo.plot_population_psth = 0;
 
