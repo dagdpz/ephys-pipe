@@ -74,7 +74,7 @@ cfg.psth.smoothing_kernel = 'gaussian';
 cfg.psth.smoothing_width_s = 0.03;
 cfg.psth.condition_subplots = {};
 
-cfg.population_psth.stat_comparisons = {};
+cfg.population_psth.stat_comparisons = { '' };  % '' = all units per group; add cmp names to stratify
 cfg.population_psth.groups = { 'all', 'all'; };
 cfg.population_psth.normalization = {};
 

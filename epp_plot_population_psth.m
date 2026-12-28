@@ -3,13 +3,16 @@ function epp_plot_population_psth(cfg)
 %
 %   epp_plot_population_psth(cfg)
 %
-%   Legacy (population_psth.stat_comparisons empty): one mean PSTH over all
-%   units with *_raster.mat under roots.raster.
+%   stat_comparisons: cellstr of statistics_table.name values. An empty
+%   string '' (or whitespace-only) means full population PSTH for each
+%   population_psth.groups row (no direction_label filter). Nonempty names
+%   stratify by that comparison and each unique direction_label. Mix both in
+%   one cell, e.g. { '', 'Cue_IH_sac_hemifield' }. If stat_comparisons is
+%   omitted or {}, treated as { '' } (full population per group).
 %
-%   Stratified (stat_comparisons nonempty): for each listed comparison name
-%   (statistics_table.name), each unique direction_label, and each entry in
-%   population_psth.groups, average units that match the group filter and
-%   that label. Saves population_psth_<comparison>_<label>_<group>.png per slice.
+%   population_psth.groups: split by unit_info fields from the UltraSort
+%   sheet (not cfg.CONDITIONS). Saves population_psth_<comparison>_<label>_<group>.png
+%   or population_psth_all_<group>.png for '' comparisons.
 %
 %   Group rows: {'all','all'} = all units; {id, field, value} filters unit_info
 %   (numeric ismember; char/string equality).
@@ -30,24 +33,32 @@ if isempty(unit_rasters)
     return;
 end
 
-stat_names = population_stat_comparisons(cfg);
-groups = population_groups(cfg);
-
-if isempty(stat_names)
-    pop_data = build_population_psth_data(unit_rasters, cfg, psth_conv_kernel(cfg), norm_spec);
-    title_text = sprintf('Population PSTH  n=%d units', pop_data.n_units);
-    plot_population_psth_figure(pop_data, cfg, title_text);
-    save_population_figure(gcf, fullfile(cfg.paths.population_psth, 'population_psth'), cfg);
-    save(fullfile(cfg.paths.population_psth, 'population_psth.mat'), 'pop_data');
-    return;
+stat_names = {''};
+groups = {'all', 'all'};
+if isfield(cfg, 'population_psth')
+    if isfield(cfg.population_psth, 'stat_comparisons') && ~isempty(cfg.population_psth.stat_comparisons)
+        raw = cfg.population_psth.stat_comparisons;
+        if ischar(raw) || isstring(raw)
+            stat_names = {char(string(raw))};
+        else
+            stat_names = cellfun(@(x) char(string(x)), raw, 'UniformOutput', false);
+        end
+    end
+    if isfield(cfg.population_psth, 'groups') && ~isempty(cfg.population_psth.groups)
+        groups = cfg.population_psth.groups;
+    end
 end
-
 [unit_info, statistics_table] = load_unit_info_and_statistics(cfg);
 conv_kernel = psth_conv_kernel(cfg);
 
 for si = 1:numel(stat_names)
     cmp_name = stat_names{si};
+    all_pop = isempty(strtrim(char(string(cmp_name))));
+    if all_pop
+        labels = {''};
+    else
         labels = unique_direction_labels(statistics_table, cmp_name);
+    end
     for li = 1:numel(labels)
         dir_label = labels{li};
         for gi = 1:size(groups, 1)
@@ -57,43 +68,29 @@ for si = 1:numel(stat_names)
             if isempty(neuron_ids)
                 continue;
             end
-            subset = subset_unit_rasters(unit_rasters, neuron_ids);
-            pop_data = build_population_psth_data(subset, cfg, conv_kernel, norm_spec);
-            pop_data.stat_comparison = cmp_name;
-            pop_data.direction_label = dir_label;
-            pop_data.population_group = char(string(group_row{1}));
+            pop_data = build_population_psth_data(subset_unit_rasters(unit_rasters, neuron_ids), ...
+                cfg, conv_kernel, norm_spec);
             group_id = safe_plot_token(group_row{1});
-            label_id = safe_plot_token(dir_label);
-            cmp_id = safe_plot_token(cmp_name);
-            base = sprintf('population_psth_%s_%s_%s', cmp_id, label_id, group_id);
-            title_text = sprintf('%s | %s | group=%s | n=%d', cmp_name, dir_label, ...
-                char(string(group_row{1})), pop_data.n_units);
+            pop_data.population_group = char(string(group_row{1}));
+            if all_pop
+                pop_data.stat_comparison = '';
+                pop_data.direction_label = '';
+                base = sprintf('population_psth_all_%s', group_id);
+                title_text = sprintf('Population PSTH | group=%s | n=%d', ...
+                    char(string(group_row{1})), pop_data.n_units);
+            else
+                pop_data.stat_comparison = cmp_name;
+                pop_data.direction_label = dir_label;
+                base = sprintf('population_psth_%s_%s_%s', safe_plot_token(cmp_name), ...
+                    safe_plot_token(dir_label), group_id);
+                title_text = sprintf('%s | %s | group=%s | n=%d', cmp_name, dir_label, ...
+                    char(string(group_row{1})), pop_data.n_units);
+            end
             plot_population_psth_figure(pop_data, cfg, title_text);
             save_population_figure(gcf, fullfile(cfg.paths.population_psth, base), cfg);
             save(fullfile(cfg.paths.population_psth, [base '.mat']), 'pop_data');
         end
     end
-end
-end
-
-function stat_names = population_stat_comparisons(cfg)
-stat_names = {};
-if isfield(cfg, 'population_psth') && isfield(cfg.population_psth, 'stat_comparisons') ...
-        && ~isempty(cfg.population_psth.stat_comparisons)
-    raw = cfg.population_psth.stat_comparisons;
-    if ischar(raw) || isstring(raw)
-        stat_names = {char(string(raw))};
-    elseif iscell(raw)
-        stat_names = cellfun(@(x) char(string(x)), raw, 'UniformOutput', false);
-    end
-end
-end
-
-function groups = population_groups(cfg)
-groups = {'all', 'all'};
-if isfield(cfg, 'population_psth') && isfield(cfg.population_psth, 'groups') ...
-        && ~isempty(cfg.population_psth.groups)
-    groups = cfg.population_psth.groups;
 end
 end
 
@@ -140,6 +137,16 @@ end
 function neuron_ids = select_neuron_ids(statistics_table, unit_info, unit_rasters, ...
     comparison_name, direction_label, group_row)
 neuron_ids = {};
+raster_neurons = {unit_rasters.Neuron_ID};
+if isempty(strtrim(char(string(comparison_name))))
+    if isempty(unit_info) && is_group_all(group_row)
+        neuron_ids = raster_neurons(:);
+    else
+        neuron_ids = intersect(neuron_ids_for_group(unit_info, group_row), ...
+            raster_neurons, 'stable');
+    end
+    return;
+end
 if isempty(statistics_table)
     return;
 end
@@ -150,7 +157,6 @@ if isempty(stat_neurons)
     return;
 end
 group_neurons = neuron_ids_for_group(unit_info, group_row);
-raster_neurons = {unit_rasters.Neuron_ID};
 if isstring(stat_neurons)
     stat_neurons = cellstr(stat_neurons);
 end

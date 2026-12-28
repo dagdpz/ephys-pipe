@@ -157,8 +157,8 @@ for s =1:numel(subfolders)
             matched_perturbations(numel(matched_blocks)) = 0;
         end
         matched_depths = channel_depths(matching_entries);
-        z=matched_depths(1);
-        
+        z=matched_depths(1);        
+
         
         
         sitename=[monkey(1:3) '_' date  '_Site_' sprintf('%02d',site_per_session_counter)];
